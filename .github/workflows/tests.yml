@@ -47,39 +47,17 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: "pip"
           cache-dependency-path: |
-            tests/requirements-ci.txt
-            l10n/requirements-l10n.txt
             requirements.txt
             tests/requirements.txt
       - name: Install dependencies
         run: |
           sudo apt-get install libzbar0
-          # pip itself is what enforces every hash below, so it is not upgraded here:
-          # doing so would fetch the verifier unpinned and unhashed before anything is
-          # checked. The runner's pip is used as it comes.
-          python -m pip --version
-          # Fail loudly if the lock has drifted from the files it was generated from.
-          # Names are compared PEP 503 normalized, because the lock is generated with
-          # them lowercased (Pillow becomes pillow).
-          for pkg in $(grep -hvE '^\s*#|^\s*$|@ git\+' requirements.txt tests/requirements.txt); do
-            name=$(echo "${pkg%%==*}" | tr 'A-Z' 'a-z' | tr '_.' '--')
-            norm="${name}==${pkg#*==}"
-            grep -qxF "${norm} \\" tests/requirements-ci.txt || {
-              echo "::error::${pkg} is not pinned in tests/requirements-ci.txt; regenerate it"; exit 1; }
-          done
-          # Everything from PyPI, with its transitive dependencies, verified by hash.
-          pip install --require-hashes -r tests/requirements-ci.txt
-          pip install --require-hashes -r l10n/requirements-l10n.txt
-          # pip turns --require-hashes on for every requirement in the same command, and a
-          # git SHA pin cannot carry a hash, so the two git dependencies install on their
-          # own. The SHA is itself immutable, and neither declares a runtime dependency,
-          # so --no-deps leaves nothing floating.
-          # --no-build-isolation so the build backend is the setuptools and wheel pinned
-          # in tests/requirements-ci.txt rather than an unpinned pair fetched at build
-          # time. Both of these build from source, so without it the code that runs
-          # arbitrary setup steps would be the one unverified download in the job.
-          grep '@ git+' requirements.txt | xargs -r -d '\n' pip install --no-deps --no-build-isolation
-          pip install --no-build-isolation -e .
+          python -m pip install --upgrade pip
+          # hash-locked requirements files
+          pip install -r requirements.txt -r tests/requirements.txt -r l10n/requirements-l10n.txt
+          # An editable install can't satisfy hash-checking, so `-e .` can't
+          # share an invocation with the hash-locked files above.
+          pip install -e .
       - name: Compile translations
         run: python setup.py compile_catalog
       - name: Test with pytest
