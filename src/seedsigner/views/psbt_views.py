@@ -18,8 +18,6 @@ from seedsigner.views.view import BackStackView, MainMenuView, View, Destination
 
 logger = logging.getLogger(__name__)
 
-logger = logging.getLogger(__name__)
-
 
 
 class PSBTSelectSeedView(View):

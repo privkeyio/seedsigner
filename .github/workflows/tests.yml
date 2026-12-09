@@ -52,12 +52,18 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get install libzbar0
-          python -m pip install --upgrade pip
-          # hash-locked requirements files
-          pip install -r requirements.txt -r tests/requirements.txt -r l10n/requirements-l10n.txt
+          # pip enforces every hash below, so it is not upgraded here: that would fetch
+          # the verifier unpinned and unhashed before anything is checked.
+          python -m pip --version
+          # Installed first so its hash-locked setuptools is the build backend below.
+          pip install -r l10n/requirements-l10n.txt
+          # --no-build-isolation: the source archives (embit, pyzbar, urtypes) and the
+          # editable install build with that setuptools, not an unhashed one fetched
+          # at build time.
+          pip install --no-build-isolation -r requirements.txt -r tests/requirements.txt
           # An editable install can't satisfy hash-checking, so `-e .` can't
           # share an invocation with the hash-locked files above.
-          pip install -e .
+          pip install --no-build-isolation -e .
       - name: Compile translations
         run: python setup.py compile_catalog
       - name: Test with pytest
